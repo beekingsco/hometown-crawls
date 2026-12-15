@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../../assets/site.css?v=passport-art-2" />
+  <link rel="stylesheet" href="../../assets/site.css?v=passport-complete-1" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     @media (max-width: 800px) {
@@ -82,6 +82,7 @@
             <span class="pill pill-ok" id="crawl-status">Loading…</span>
             <span class="pill pill-wait">Coffee</span>
           </div>
+          <div id="passport-complete" class="passport-complete" role="status" aria-live="polite" hidden></div>
           <h2>Your passport</h2>
           <p class="muted mt-1" id="crawl-blurb">Independent coffee shops across downtown Puyallup.</p>
           <div id="crawl-video" class="hc-video hidden" hidden></div>
@@ -139,6 +140,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../../assets/video-embed.js"></script>
   <script src="../../assets/crawl.js?v=passport-art-2"></script>
+  <script src="../../assets/passport-complete.js?v=passport-complete-1"></script>
   <script>
     document.addEventListener("DOMContentLoaded", async () => {
       const statusEl = document.getElementById("crawl-status");
@@ -172,6 +174,23 @@
         statusEl.className = "pill pill-ok";
       }
 
+      function showPassport(stampRows) {
+        const area = document.getElementById("passport-area");
+        if (!shops.length) {
+          area.innerHTML = `<p class="muted">Your stamp grid will fill in once shops are announced.</p>`;
+        } else {
+          HCCrawl.renderStamps(area, shops, stampRows || []);
+        }
+        if (window.HCPassport) {
+          HCPassport.sync({
+            crawlId: "puy-coffee",
+            shops: shops,
+            stamps: stampRows || [],
+            banner: document.getElementById("passport-complete")
+          });
+        }
+      }
+
       const stamps = await HCCrawl.myStamps("puy-coffee");
       const empty = document.getElementById("coffee-shops-empty");
       const sel = document.getElementById("quick-shop");
@@ -179,7 +198,7 @@
       if (!shops.length) {
         document.getElementById("shop-list").classList.add("hidden");
         empty.classList.remove("hidden");
-        document.getElementById("passport-area").innerHTML = `<p class="muted">Your stamp grid will fill in once shops are announced.</p>`;
+        showPassport(stamps);
         sel.innerHTML = `<option value="">Shops announced soon</option>`;
         sel.disabled = true;
         if (stampBtn) stampBtn.disabled = true;
@@ -187,7 +206,7 @@
         document.getElementById("shop-list").classList.remove("hidden");
         empty.classList.add("hidden");
         HCCrawl.renderShopList(document.getElementById("shop-list"), shops, stamps);
-        HCCrawl.renderStamps(document.getElementById("passport-area"), shops, stamps);
+        showPassport(stamps);
         sel.disabled = false;
         if (stampBtn) stampBtn.disabled = false;
         sel.innerHTML = shops.map(s => `<option value="${s.id}">${HCCrawl.escapeHtml(s.name)}</option>`).join("");
@@ -204,7 +223,7 @@
           HC.toast("Passport joined");
           joinStatus.textContent = "You’re on the Puyallup Coffee passport.";
           const stamps2 = await HCCrawl.myStamps("puy-coffee");
-          if (shops.length) HCCrawl.renderStamps(document.getElementById("passport-area"), shops, stamps2);
+          showPassport(stamps2);
         } catch (e) {
           joinStatus.textContent = e.message || String(e);
           if (/sign in|authenticated|Not authenticated/i.test(String(e.message || e))) {
@@ -225,7 +244,7 @@
           document.getElementById("quick-code").value = "";
           const stamps2 = await HCCrawl.myStamps("puy-coffee");
           HCCrawl.renderShopList(document.getElementById("shop-list"), shops, stamps2);
-          HCCrawl.renderStamps(document.getElementById("passport-area"), shops, stamps2);
+          showPassport(stamps2);
         } catch (e) {
           errEl.textContent = e.message || String(e);
           errEl.classList.add("show");

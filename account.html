@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/site.css?v=passport-art-2" />
+  <link rel="stylesheet" href="assets/site.css?v=passport-complete-1" />
   <link rel="stylesheet" href="assets/app.css" />
   <link rel="stylesheet" href="assets/counter-card.css" />
   <link rel="stylesheet" href="assets/guest-leaderboard.css?v=guest-leaderboard-2" />
@@ -129,6 +129,7 @@
       </div>
 
       <div class="card">
+        <div id="passport-complete" class="passport-complete" role="status" aria-live="polite" hidden></div>
         <h3>Claim a stamp</h3>
         <p class="muted small mt-1">Have a counter code or QR secret? Enter it here.</p>
         <label class="field mt-2"><span>Shop</span>
@@ -669,6 +670,7 @@
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script src="assets/video-embed.js"></script>
   <script src="assets/crawl.js?v=passport-art-2"></script>
+  <script src="assets/passport-complete.js?v=passport-complete-1"></script>
   <script src="assets/guest-email.js?v=hide-email-1"></script>
   <script src="assets/store-demo.js?v=shop-reward-1"></script>
   <script src="assets/stamp-art.js"></script>
@@ -740,6 +742,14 @@
         sel.disabled = true;
         if (stampBtn) stampBtn.disabled = true;
         document.getElementById("passport-stamps").innerHTML = `<p class="muted">Shops announced soon. Stamps will show up here after coffee shops join.</p>`;
+        if (window.HCPassport) {
+          HCPassport.sync({
+            crawlId: "puy-coffee",
+            shops: [],
+            stamps: [],
+            banner: document.getElementById("passport-complete")
+          });
+        }
         return;
       }
       sel.disabled = false;
@@ -747,6 +757,14 @@
       sel.innerHTML = shops.map(s => `<option value="${s.id}">${HCCrawl.escapeHtml(s.name)}</option>`).join("");
       const stamps = await HCCrawl.myStamps("puy-coffee");
       HCCrawl.renderStamps(document.getElementById("passport-stamps"), shops, stamps, justId || "");
+      if (window.HCPassport) {
+        HCPassport.sync({
+          crawlId: "puy-coffee",
+          shops: shops,
+          stamps: stamps,
+          banner: document.getElementById("passport-complete")
+        });
+      }
     }
     document.addEventListener("DOMContentLoaded", async () => {
       const msg = document.getElementById("auth-msg");
@@ -854,13 +872,15 @@
                 const raw = String(txt);
                 const path = raw.match(/stamp\/([^/]+)\/([^/]+)\/([^/?#]+)/i);
                 let stampedBusiness = document.getElementById("stamp-shop").value;
+                let stampedCrawl = "puy-coffee";
                 const shopParam = raw.match(/(?:shop|business)=([^&#]+)/i);
                 const codeParam = raw.match(/(?:^|[?&])code=([^&#]+)/i);
                 try {
                   if (path) {
+                    stampedCrawl = decodeURIComponent(path[1]);
                     stampedBusiness = decodeURIComponent(path[2]);
                     await HCCrawl.claimStamp({
-                      crawl: decodeURIComponent(path[1]),
+                      crawl: stampedCrawl,
                       business: stampedBusiness,
                       code: decodeURIComponent(path[3])
                     });
@@ -881,6 +901,9 @@
                   }
                   HC.toast("Stamp claimed");
                   await loadPassportUI(shops, stampedBusiness);
+                  if (stampedCrawl !== "puy-coffee" && window.HCPassport) {
+                    HCPassport.sync({ crawlId: stampedCrawl });
+                  }
                   if (window.HCStoreDemo) HCStoreDemo.refreshGuest();
                   await stopCamera();
                 } catch (e) { HC.toast(e.message || "Stamp failed"); }
