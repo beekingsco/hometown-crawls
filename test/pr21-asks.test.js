@@ -169,6 +169,7 @@ test("guest entries, bonus actions, and photo consent are present", () => {
   assert.match(guest, /card\.hidden = true/);
   assert.match(account, /I give Hometown Crawls permission to show this photo/);
   assert.match(guest, /1 entry for each stop/);
+  assert.match(guest, /1 for joining, 1 for each shop stamped, and " \+ completionBonus\(\) \+ " for finishing\./);
   assert.match(guest, /guest_submit_bonus/);
   assert.match(holiday, /guest-hub\.js/);
   assert.match(holiday, /id="crawl-photo-form"/);
