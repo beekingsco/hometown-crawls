@@ -65,7 +65,17 @@
     return shopCount || 15;
   }
 
+  var crawlBonusActions = [];
+  var lastShopCount = 15;
+  var lastStampedCount = 0;
+
+  function hasCrawlBonuses() {
+    return crawlBonusActions.length > 0;
+  }
+
   function paintEntries(shopCount, stampedCount) {
+    lastShopCount = shopCount;
+    lastStampedCount = stampedCount;
     var line = document.getElementById("entries-line");
     if (!line) return;
     var stops = stopsCount(shopCount);
@@ -79,18 +89,23 @@
     line.textContent = earned + " entries, " + more + " more available";
     var detail = document.getElementById("entries-detail");
     if (detail) {
-      detail.textContent = (demoOn() ? "DEMO DATA. " : "") +
-        "1 entry for each stop, plus " + completionBonus() + " for finishing the passport, plus shop bonuses.";
+      var explain = hasCrawlBonuses()
+        ? "1 entry for each stop, plus " + completionBonus() + " for finishing the passport, plus shop bonuses."
+        : "1 for joining, 1 for each shop stamped, and " + completionBonus() + " for finishing.";
+      detail.textContent = (demoOn() ? "DEMO DATA. " : "") + explain;
     }
     var bar = document.getElementById("entries-bar");
     if (bar) bar.style.width = Math.round((earned / Math.max(max, 1)) * 100) + "%";
     var ways = document.getElementById("entries-ways");
     if (ways) {
-      ways.innerHTML = [
+      var items = [
         stamped + " of " + stops + " stops stamped",
-        done ? "Completion bonus earned" : completionBonus() + " more for finishing every stop",
-        bonusLeft ? "2 more for the optional shop bonus" : "Shop bonus submitted"
-      ].map(function (item) { return "<li>" + esc(item) + "</li>"; }).join("");
+        done ? "Completion bonus earned" : completionBonus() + " more for finishing every stop"
+      ];
+      if (hasCrawlBonuses()) {
+        items.push(bonusLeft ? "2 more for the optional shop bonus" : "Shop bonus submitted");
+      }
+      ways.innerHTML = items.map(function (item) { return "<li>" + esc(item) + "</li>"; }).join("");
     }
   }
 
@@ -139,8 +154,32 @@
     card.hidden = false;
   }
 
+  async function loadBonusActions() {
+    crawlBonusActions = [];
+    if (demoOn() || !window.HCCrawl || !HCCrawl.client) return crawlBonusActions;
+    try {
+      var client = HCCrawl.client();
+      if (!client) return crawlBonusActions;
+      var actions = await client.from("bonus_actions").select("id, listing_id, kind, label, url, entries").eq("active", true).eq("crawl_id", guestCrawl());
+      if (actions.error || !actions.data || !actions.data.length) return crawlBonusActions;
+      crawlBonusActions = actions.data;
+      return crawlBonusActions;
+    } catch (e) {
+      crawlBonusActions = [];
+      return crawlBonusActions;
+    }
+  }
+
+  async function refreshCrawlBonuses() {
+    await loadBonusActions();
+    paintEntries(lastShopCount, lastStampedCount);
+    if (!hasCrawlBonuses()) hideBonus();
+  }
+
   async function refreshBonus() {
     hideBonus();
+    await refreshCrawlBonuses();
+    if (!hasCrawlBonuses()) return;
     if (demoOn() || !window.HCCrawl || !HCCrawl.getSession || !HCCrawl.client || !HCCrawl.myStamps) return;
     var session = await HCCrawl.getSession();
     if (!session || !session.user || session.user.is_anonymous || !session.user.email) return;
@@ -149,13 +188,11 @@
     (stamps || []).forEach(function (row) { if (row && row.business_id) stamped[row.business_id] = true; });
     if (!Object.keys(stamped).length) return;
     var client = HCCrawl.client();
-    var actions = await client.from("bonus_actions").select("id, listing_id, kind, label, url, entries").eq("active", true).eq("crawl_id", guestCrawl());
-    if (actions.error || !actions.data || !actions.data.length) return;
     var shops = await client.rpc("get_public_crawl_shops", { p_crawl: guestCrawl() });
     if (shops.error || !Array.isArray(shops.data)) return;
     var match = null;
     var shop = null;
-    actions.data.some(function (action) {
+    crawlBonusActions.some(function (action) {
       var found = shops.data.find(function (row) {
         return row && row.listing_id === action.listing_id && stamped[row.business_id];
       });
