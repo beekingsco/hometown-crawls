@@ -80,11 +80,12 @@
     if (!line) return;
     var stops = stopsCount(shopCount);
     var stamped = Math.min(stops, Number(stampedCount) || 0);
-    var bonus = bonusState() ? 2 : 0;
+    var bonusesOn = hasCrawlBonuses();
+    var bonus = bonusesOn && bonusState() ? 2 : 0;
     var bonusLeft = bonusState() ? 0 : 2;
     var done = stamped >= stops && stops > 0;
     var earned = stamped + (done ? completionBonus() : 0) + bonus;
-    var max = stops + completionBonus() + 2;
+    var max = bonusesOn ? stops + completionBonus() + 2 : 1 + stops + completionBonus();
     var more = Math.max(0, max - earned);
     line.textContent = earned + " entries, " + more + " more available";
     var detail = document.getElementById("entries-detail");
